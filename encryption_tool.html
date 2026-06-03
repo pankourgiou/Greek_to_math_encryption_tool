@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Greek Cipher</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c10;
+    --surface: #0d1520;
+    --surface2: #121e2e;
+    --border: #1e3048;
+    --accent: #00c8ff;
+    --accent2: #ff6b35;
+    --text: #c8dff0;
+    --muted: #4a6a88;
+    --gold: #d4a847;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .scanline {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,255,0.015) 2px, rgba(0,200,255,0.015) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+
+  .wrap { max-width: 900px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 3rem; position: relative; }
+  header::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin-bottom: 1.5rem;
+  }
+  header::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin-top: 1.5rem;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: .15em;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,200,255,0.4);
+  }
+  .subtitle {
+    font-size: .75rem;
+    color: var(--muted);
+    letter-spacing: .3em;
+    margin-top: .5rem;
+    text-transform: uppercase;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .panel-label {
+    font-size: .65rem;
+    letter-spacing: .35em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+  }
+  .panel-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: .9rem;
+    padding: 1rem;
+    resize: vertical;
+    min-height: 100px;
+    line-height: 1.7;
+    transition: border-color .2s;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+
+  .output-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 1rem;
+    min-height: 100px;
+    font-size: .9rem;
+    line-height: 2;
+    word-break: break-word;
+    color: var(--gold);
+    letter-spacing: .05em;
+    font-style: italic;
+  }
+
+  .btn-row { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+
+  button {
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    padding: .65rem 1.5rem;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all .2s;
+    border: 1px solid;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #33d4ff; box-shadow: 0 0 20px rgba(0,200,255,0.3); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent2);
+    border-color: var(--accent2);
+  }
+  .btn-secondary:hover { background: rgba(255,107,53,0.1); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  .cipher-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: .6rem;
+  }
+
+  .cipher-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: .6rem .75rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    transition: border-color .2s;
+  }
+  .cipher-cell:hover { border-color: var(--accent); }
+
+  .greek-sym {
+    font-size: 1.4rem;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: center;
+    text-shadow: 0 0 10px rgba(0,200,255,0.5);
+  }
+  .cipher-info { flex: 1; min-width: 0; }
+  .cipher-name {
+    font-size: .6rem;
+    color: var(--muted);
+    letter-spacing: .15em;
+    text-transform: uppercase;
+  }
+  .cipher-eq {
+    font-size: .7rem;
+    color: var(--gold);
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mode-toggle {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    width: fit-content;
+    margin-bottom: 1.2rem;
+  }
+  .mode-toggle button {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: .5rem 1.2rem;
+    letter-spacing: .15em;
+  }
+  .mode-toggle button.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .status {
+    font-size: .7rem;
+    color: var(--muted);
+    margin-top: .75rem;
+    letter-spacing: .1em;
+  }
+  .status span { color: var(--accent); }
+
+  canvas { display: none; }
+
+  @keyframes flicker {
+    0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.7} 94%{opacity:1}
+  }
+  h1 { animation: flicker 8s infinite; }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+
+  <header>
+    <h1>GREEK CIPHER</h1>
+    <p class="subtitle">Mathematical &amp; Scientific Equation Substitution Engine</p>
+  </header>
+
+  <div class="panel">
+    <div class="panel-label">Mode</div>
+    <div class="mode-toggle">
+      <button class="active" id="btn-enc" onclick="setMode('encrypt')">Encrypt</button>
+      <button id="btn-dec" onclick="setMode('decrypt')">Decrypt</button>
+    </div>
+
+    <div class="panel-label" id="input-label">Plaintext Input</div>
+    <textarea id="input" placeholder="Type your message here... (Greek letters α–ω will be substituted with equations)"></textarea>
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="process()">⟶ Process</button>
+      <button class="btn-ghost" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label" id="output-label">Encrypted Output</div>
+    <div class="output-box" id="output">Awaiting input…</div>
+    <div class="status" id="status"></div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="downloadPNG()">↓ Download as PNG</button>
+      <button class="btn-ghost" onclick="copyOutput()">Copy Text</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label">Cipher Table — Greek ↔ Equation</div>
+    <div class="cipher-grid" id="cipher-grid"></div>
+  </div>
+
+</div>
+<canvas id="export-canvas"></canvas>
+
+<script>
+const CIPHER = [
+  { greek: 'α', name: 'Alpha',   eq: 'E=mc²',                     uni: '\u03B1' },
+  { greek: 'β', name: 'Beta',    eq: 'F=ma',                      uni: '\u03B2' },
+  { greek: 'γ', name: 'Gamma',   eq: 'a²+b²=c²',                  uni: '\u03B3' },
+  { greek: 'δ', name: 'Delta',   eq: 'PV=nRT',                    uni: '\u03B4' },
+  { greek: 'ε', name: 'Epsilon', eq: 'V=IR',                      uni: '\u03B5' },
+  { greek: 'ζ', name: 'Zeta',    eq: 'f(x)=x²+bx+c',             uni: '\u03B6' },
+  { greek: 'η', name: 'Eta',     eq: 'sin²θ+cos²θ=1',            uni: '\u03B7' },
+  { greek: 'θ', name: 'Theta',   eq: 'A=πr²',                     uni: '\u03B8' },
+  { greek: 'ι', name: 'Iota',    eq: 'e^(iπ)+1=0',               uni: '\u03B9' },
+  { greek: 'κ', name: 'Kappa',   eq: 'F=Gm₁m₂/r²',               uni: '\u03BA' },
+  { greek: 'λ', name: 'Lambda',  eq: 'λ=h/mv',                    uni: '\u03BB' },
+  { greek: 'μ', name: 'Mu',      eq: 'S=k·lnW',                   uni: '\u03BC' },
+  { greek: 'ν', name: 'Nu',      eq: 'ΔE=hν',                     uni: '\u03BD' },
+  { greek: 'ξ', name: 'Xi',      eq: '∇²ψ+(2m/ℏ²)(E-V)ψ=0',     uni: '\u03BE' },
+  { greek: 'ο', name: 'Omicron', eq: 'Big-O: O(n log n)',         uni: '\u03BF' },
+  { greek: 'π', name: 'Pi',      eq: 'C=2πr',                     uni: '\u03C0' },
+  { greek: 'ρ', name: 'Rho',     eq: 'p=mv',                      uni: '\u03C1' },
+  { greek: 'σ', name: 'Sigma',   eq: 'σ=F/A',                     uni: '\u03C3' },
+  { greek: 'τ', name: 'Tau',     eq: 'τ=rF·sinθ',                 uni: '\u03C4' },
+  { greek: 'υ', name: 'Upsilon', eq: 'x=(-b±√(b²-4ac))/2a',      uni: '\u03C5' },
+  { greek: 'φ', name: 'Phi',     eq: 'φ=(1+√5)/2',               uni: '\u03C6' },
+  { greek: 'χ', name: 'Chi',     eq: 'H=-Σp·log₂p',              uni: '\u03C7' },
+  { greek: 'ψ', name: 'Psi',     eq: 'if(n<=1)return n;',        uni: '\u03C8' },
+  { greek: 'ω', name: 'Omega',   eq: 'ω=2πf',                     uni: '\u03C9' },
+];
+
+const EQ_TO_GREEK = {};
+CIPHER.forEach(c => { EQ_TO_GREEK[c.eq] = c.greek; });
+
+let mode = 'encrypt';
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-enc').classList.toggle('active', m === 'encrypt');
+  document.getElementById('btn-dec').classList.toggle('active', m === 'decrypt');
+  document.getElementById('input-label').textContent = m === 'encrypt' ? 'Plaintext Input' : 'Encrypted Input';
+  document.getElementById('output-label').textContent = m === 'encrypt' ? 'Encrypted Output' : 'Decrypted Output';
+  document.getElementById('input').placeholder = m === 'encrypt'
+    ? 'Type your message here... (Greek letters α–ω will be substituted with equations)'
+    : 'Paste encrypted message here... (equations will be decoded back to Greek letters)';
+}
+
+function encrypt(text) {
+  let result = text;
+  CIPHER.forEach(c => {
+    result = result.split(c.greek).join(`[${c.eq}]`);
+  });
+  return result;
+}
+
+function decrypt(text) {
+  let result = text;
+  CIPHER.forEach(c => {
+    result = result.split(`[${c.eq}]`).join(c.greek);
+  });
+  return result;
+}
+
+function process() {
+  const input = document.getElementById('input').value;
+  if (!input.trim()) { document.getElementById('output').textContent = 'Awaiting input…'; return; }
+
+  const out = mode === 'encrypt' ? encrypt(input) : decrypt(input);
+  document.getElementById('output').textContent = out;
+
+  const substitutions = CIPHER.filter(c =>
+    mode === 'encrypt' ? input.includes(c.greek) : input.includes(`[${c.eq}]`)
+  ).length;
+  document.getElementById('status').innerHTML = substitutions > 0
+    ? `<span>${substitutions}</span> substitution${substitutions !== 1 ? 's' : ''} applied`
+    : 'No Greek letters found — output unchanged';
+}
+
+function clearAll() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').textContent = 'Awaiting input…';
+  document.getElementById('status').innerHTML = '';
+}
+
+function copyOutput() {
+  const text = document.getElementById('output').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    document.getElementById('status').innerHTML = '<span>Copied to clipboard</span>';
+    setTimeout(() => { document.getElementById('status').innerHTML = ''; }, 1500);
+  });
+}
+
+function downloadPNG() {
+  const outputEl = document.getElementById('output');
+  const text = outputEl.textContent;
+  if (text === 'Awaiting input…') return;
+
+  const canvas = document.getElementById('export-canvas');
+  const dpr = 2;
+  const W = 800, PADDING = 48;
+  const FONT_SIZE = 15;
+  const LINE_H = FONT_SIZE * 1.75;
+  const FONT = `${FONT_SIZE}px 'Space Mono', monospace`;
+
+  const tempCtx = document.createElement('canvas').getContext('2d');
+  tempCtx.font = FONT;
+  const maxW = W - PADDING * 2;
+  const lines = wrapText(tempCtx, text, maxW);
+
+  const headerH = 80;
+  const footerH = 40;
+  const contentH = lines.length * LINE_H + PADDING;
+  const H = headerH + contentH + footerH;
+
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#080c10';
+  ctx.fillRect(0, 0, W, H);
+
+  for (let y = 0; y < H; y += 4) {
+    ctx.fillStyle = 'rgba(0,200,255,0.015)';
+    ctx.fillRect(0, y + 2, W, 1);
+  }
+
+  ctx.strokeStyle = '#1e3048';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, 'rgba(0,200,255,0)');
+  grad.addColorStop(0.5, 'rgba(0,200,255,0.9)');
+  grad.addColorStop(1, 'rgba(0,200,255,0)');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(16, headerH); ctx.lineTo(W - 16, headerH);
+  ctx.stroke();
+
+  ctx.font = "bold 18px 'Cinzel', Georgia, serif";
+  ctx.fillStyle = '#00c8ff';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,200,255,0.5)';
+  ctx.shadowBlur = 15;
+  ctx.fillText('GREEK CIPHER', W / 2, 42);
+  ctx.shadowBlur = 0;
+  ctx.font = "10px 'Space Mono', monospace";
+  ctx.fillStyle = '#4a6a88';
+  ctx.fillText('ENCRYPTED MESSAGE', W / 2, 62);
+
+  ctx.font = FONT;
+  ctx.fillStyle = '#d4a847';
+  ctx.textAlign = 'left';
+  let y = headerH + PADDING / 2;
+  lines.forEach(line => {
+    ctx.fillText(line, PADDING, y);
+    y += LINE_H;
+  });
+
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(16, H - footerH); ctx.lineTo(W - 16, H - footerH);
+  ctx.stroke();
+  ctx.font = "9px 'Space Mono', monospace";
+  ctx.fillStyle = '#2a4a62';
+  ctx.textAlign = 'center';
+  ctx.fillText('MATHEMATICAL EQUATION SUBSTITUTION CIPHER', W / 2, H - 14);
+
+  const a = document.createElement('a');
+  a.download = 'greek-cipher-message.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? current + ' ' + word : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function buildCipherGrid() {
+  const grid = document.getElementById('cipher-grid');
+  CIPHER.forEach(c => {
+    const cell = document.createElement('div');
+    cell.className = 'cipher-cell';
+    cell.innerHTML = `
+      <span class="greek-sym">${c.greek}</span>
+      <div class="cipher-info">
+        <div class="cipher-name">${c.name}</div>
+        <div class="cipher-eq" title="${c.eq}">${c.eq}</div>
+      </div>`;
+    grid.appendChild(cell);
+  });
+}
+
+buildCipherGrid();
+</script>
+</body>
+</html>
