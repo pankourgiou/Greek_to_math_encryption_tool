@@ -1,0 +1,1 @@
+This is another encryption tool this time it is a greek to math encryption tool so copy-paste the code and save it as .html then double click the file and voila! you've got a full working greek-to-math encryption tool!! here is my message:<img width="1453" height="701" alt="παρε-α" src="https://github.com/user-attachments/assets/97f929e2-26a5-4271-9f49-54902bf3afe0" />
